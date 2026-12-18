@@ -106,6 +106,8 @@ void setup() {
   Wire.onRequest(requestEvent);
   Wire.onReceive(receiveEvent); 
   
+  delay(5000); // Prvni mereni klidu probihne az 5 s po zapnuti
+
   Serial.println("--- INICIALIZACE A KALIBRACE SENZORU ---");
   long suma = 0;
   // Přečteme senzor 30x pro stabilní počáteční hodnotu

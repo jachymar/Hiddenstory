@@ -4,6 +4,7 @@
 #define SLAVE_ADDR 11 // Adresa prvního Arduina
 
 /* --- KONFIGURACE PINŮ A HESLA --- */
+const int POCET_CHYBNYCH_STISKU_PRO_KULICKU = 8; // Upravte podle požadovaného počtu chybných stisků
 const int tlacitka[] = {2, 3, 4, 5, 6}; // Heslo: 1,4,2,3 | Poslední 4 stisky jsou vyhodnocovány kontinuálně
 const int pinServoZamek = 9;   
 const int heslo[] = {1, 4, 2, 3}; 
@@ -26,7 +27,6 @@ void Log(const char* txt) {
 /* --- PROMĚNNÉ PRO ZÁMEK (Nezávislý Debounce) --- */
 int zadaneHeslo[4] = {0, 0, 0, 0};
 int pocetZadanych = 0;
-int pocetChybek = 0;
 int pocetChybnychStisku = 0;
 int pocitadloStisku = 0;
 const unsigned long CAS_PRO_UVOLNENI = 250; // 250 ms debounce
@@ -103,7 +103,6 @@ void loop() {
     servoZamek.write(0);
     zamekVakci = false;
     schrankaOtevrena = false;
-    pocetChybek = 0;
     pocetChybnychStisku = 0;
     pocetZadanych = 0;
     for (int k = 0; k < 4; k++) zadaneHeslo[k] = 0;
@@ -125,7 +124,6 @@ void handleButtons(unsigned long ted) {
     i2cStatus = 4; // Signalizace chyby / neaktivity pro Mastera (vysypání kuličky servom)
     casZmenyI2C = ted;
     odpocetNeaktivityAktivni = false;
-    pocetChybek = 0;
     pocetChybnychStisku = 0;
     pocetZadanych = 0;
     for (int k = 0; k < 4; k++) zadaneHeslo[k] = 0;
@@ -178,7 +176,6 @@ void handleButtons(unsigned long ted) {
             if (ok) {
               Log(">>> HESLO SPRAVNE <<<");
               otevriZamek(ted);
-              pocetChybek = 0;
               pocetChybnychStisku = 0;
               i2cStatus = 5; 
               casZmenyI2C = ted;
@@ -188,19 +185,15 @@ void handleButtons(unsigned long ted) {
               pocetZadanych = 0;
               for (int k = 0; k < 4; k++) zadaneHeslo[k] = 0;
             } else {
-              if (pocetChybnychStisku >= 4) {
-                pocetChybnychStisku = 0;
-                pocetChybek++;
+              if (pocetChybnychStisku >= POCET_CHYBNYCH_STISKU_PRO_KULICKU) {
                 Log(">>> HESLO SPATNE <<<");
-                if (pocetChybek >= 3) {
-                  Log(">>> 3x SPATNE (12 stisku) <<<");
-                  pocetChybek = 0;
-                  i2cStatus = 4; // Signalizace chyby pro Mastera (pohyb serva na Světlech)
-                  casZmenyI2C = ted;
-                  odpocetNeaktivityAktivni = false;
-                  pocetZadanych = 0;
-                  for (int k = 0; k < 4; k++) zadaneHeslo[k] = 0;
-                }
+                Log(">>> CHYBNYCH STISKU DOSAZENO <<<");
+                pocetChybnychStisku = 0;
+                i2cStatus = 4; // Signalizace chyby pro Mastera (pohyb serva na Světlech)
+                casZmenyI2C = ted;
+                odpocetNeaktivityAktivni = false;
+                pocetZadanych = 0;
+                for (int k = 0; k < 4; k++) zadaneHeslo[k] = 0;
               }
             }
           }
@@ -234,7 +227,6 @@ void receiveEvent(int howMany) {
       // Odblokování schránky (stav Zavřeno) pro novou hru i během herního módu
       schrankaOtevrena = false;
       odpocetNeaktivityAktivni = false;
-      pocetChybek = 0;
       pocetChybnychStisku = 0;
       pocetZadanych = 0;
       posledniAktivitaHesla = millis();
@@ -244,7 +236,6 @@ void receiveEvent(int howMany) {
       // Pouze pracovní mód ('3') odblokuje schránku pro další hru
       schrankaOtevrena = false;
       odpocetNeaktivityAktivni = false;
-      pocetChybek = 0;
       pocetChybnychStisku = 0;
       pocetZadanych = 0;
       posledniAktivitaHesla = millis();
@@ -252,7 +243,6 @@ void receiveEvent(int howMany) {
       Log("Pracovni mod - schranka reset");
     } else if (c == '0' || c == 'R' || c == 99) {
       // Běžný návrat/reset (např. z laser alarmu)
-      pocetChybek = 0;
       pocetChybnychStisku = 0;
       pocetZadanych = 0;
       odpocetNeaktivityAktivni = false;
